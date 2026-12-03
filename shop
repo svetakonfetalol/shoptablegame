@@ -95,3 +95,17 @@ class BoardGame(StoreItem):
             f"~{self.play_time_min} хв, {self.min_age}+, {self.price:.2f} грн, "
             f"на складі: {self.stock} шт.{rating_str})"
         )
+
+
+class Accessory(StoreItem):
+    def __init__(self, title: str, price: float, stock: int, category: str):
+        super().__init__(title, price, stock)
+        self.category = category
+
+    def get_info(self) -> str:
+        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
+        return (
+            f"Аксесуар [{self.category}]: '{self.title}' — {self.price:.2f} грн "
+            f"(на складі: {self.stock} шт.{rating_str})"
+        )
+
