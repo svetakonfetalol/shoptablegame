@@ -10,5 +10,18 @@ class Review:
 
     def get_info(self) -> str:
         return f"Оцінка: {self.rating}/5 від {self.author} | '{self.comment}'"
+class PromoCode:
+    def __init__(self, code: str, discount_percent: float, is_active: bool = True):
+        self.code = code
+        self.discount_percent = max(0.0, min(90.0, discount_percent))
+        self.__is_active = is_active  # Інкапсуляція стану промокоду
 
+    @property
+    def is_active(self) -> bool:
+        return self.__is_active
 
+    def use(self) -> float:
+        if self.__is_active:
+            self.__is_active = False
+            return self.discount_percent
+        return 0.0
