@@ -156,3 +156,69 @@ class OrderReceipt:
             f"Покупець: {self.customer_name} | Сума: {self.final_price:.2f} грн ---"
         )
 
+
+class BoardGameStore:
+    def __init__(self, name: str, initial_balance: float = 0.0):
+        self.name = name
+        self.catalog: list[StoreItem] = []
+        self.__balance = float(initial_balance)  # Інкапсуляція каси магазину
+
+    @property
+    def balance(self) -> float:
+        return self.__balance
+
+    def add_item(self, item: StoreItem) -> None:
+        self.catalog.append(item)
+
+    def restock_item(self, title: str, amount: int) -> None:
+        for item in self.catalog:
+            if item.title.lower() == title.lower():
+                item.add_stock(amount)
+                print(f"Поповнено склад '{item.title}' на +{amount} шт. Залишок: {item.stock} шт.")
+                return
+        print(f"Товар '{title}' не знайдено в каталозі.")
+
+    def sell_item(
+        self,
+        item: StoreItem,
+        customer: Customer,
+        quantity: int = 1,
+        promo: PromoCode | None = None,
+    ) -> OrderReceipt | None:
+        if isinstance(item, BoardGame) and not item.is_suitable_for_age(customer.age):
+            print(
+                f"Помилка: Покупцю ({customer.name}, {customer.age} р.) "
+                f"не рекомендовано/обмежено гру '{item.title}' ({item.min_age}+)."
+            )
+            return None
+
+        if not item.take_from_stock(quantity):
+            print(f"Помилка: Недостатньо '{item.title}' на складі (доступно: {item.stock} шт.).")
+            return None
+
+        total_price = item.price * quantity
+
+        # Поліморфна знижка покупця
+        customer_discount = customer.get_discount_percent()
+        if customer_discount > 0:
+            total_price -= total_price * (customer_discount / 100)
+            print(f"Застосовано знижку статусу ({customer.get_status_label()}).")
+
+        # Промокод (додаткова знижка від поточної суми)
+        if promo is not None:
+            promo_discount = promo.use()
+            if promo_discount > 0:
+                total_price -= total_price * (promo_discount / 100)
+                print(f"Застосовано промокод '{promo.code}' (-{promo_discount:.0f}%)!")
+            else:
+                print(f"Промокод '{promo.code}' недійсний або вже використаний.")
+
+        self.__balance += total_price
+        receipt = OrderReceipt(customer.name, item.title, quantity, total_price)
+        receipt.print_receipt()
+        return receipt
+
+    def show_catalog(self) -> None:
+        print(f"=== Каталог магазину '{self.name}' ===")
+        for idx, item in enumerate(self.catalog, start=1):
+            print(f"{idx}. {item.get_info()}")
