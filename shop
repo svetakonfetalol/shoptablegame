@@ -67,3 +67,31 @@ class StoreItem(ABC):
         pass
 
 
+# --- НАСЛІДУВАННЯ + ПОЛІМОРФІЗМ ---
+class BoardGame(StoreItem):
+    def __init__(
+        self,
+        title: str,
+        price: float,
+        stock: int,
+        min_players: int,
+        max_players: int,
+        play_time_min: int,
+        min_age: int,
+    ):
+        super().__init__(title, price, stock)
+        self.min_players = min_players
+        self.max_players = max_players
+        self.play_time_min = play_time_min
+        self.min_age = min_age
+
+    def is_suitable_for_age(self, age: int) -> bool:
+        return age >= self.min_age
+
+    def get_info(self) -> str:
+        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
+        return (
+            f"Гра: '{self.title}' ({self.min_players}-{self.max_players} гравців, "
+            f"~{self.play_time_min} хв, {self.min_age}+, {self.price:.2f} грн, "
+            f"на складі: {self.stock} шт.{rating_str})"
+        )
