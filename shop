@@ -122,3 +122,22 @@ class Customer(ABC):
     @abstractmethod
     def get_status_label(self) -> str:
         pass
+
+class RegularCustomer(Customer):
+    def get_discount_percent(self) -> float:
+        return 0.0
+
+    def get_status_label(self) -> str:
+        return "Звичайний покупець"
+
+
+class VIPCustomer(Customer):
+    def __init__(self, name: str, age: int, vip_discount: float = 15.0):
+        super().__init__(name, age)
+        self.vip_discount = vip_discount
+
+    def get_discount_percent(self) -> float:
+        return self.vip_discount
+
+    def get_status_label(self) -> str:
+        return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
