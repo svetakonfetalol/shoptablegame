@@ -109,3 +109,16 @@ class Accessory(StoreItem):
             f"(на складі: {self.stock} шт.{rating_str})"
         )
 
+# --- АБСТРАКЦІЯ ТА НАСЛІДУВАННЯ ДЛЯ ПОКУПЦІВ ---
+class Customer(ABC):
+    def __init__(self, name: str, age: int):
+        self.name = name
+        self.age = age
+
+    @abstractmethod
+    def get_discount_percent(self) -> float:
+        pass
+
+    @abstractmethod
+    def get_status_label(self) -> str:
+        pass
