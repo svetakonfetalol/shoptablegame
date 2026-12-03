@@ -29,6 +29,7 @@ class PromoCode:
         return 0.0
 
 
+
 # --- АБСТРАКЦІЯ ---
 class StoreItem(ABC):
     def __init__(self, title: str, price: float, stock: int):
@@ -45,23 +46,24 @@ class StoreItem(ABC):
         if amount > 0:
             self.__stock += amount
 
- 
-def take_from_stock(self, quantity: int) -> bool:
-    if quantity > 0 and self.__stock >= quantity:
-        self.__stock -= quantity
-        return True
-    return False
+    def take_from_stock(self, quantity: int) -> bool:
+        if quantity > 0 and self.__stock >= quantity:
+            self.__stock -= quantity
+            return True
+        return False
 
-def add_review(self, review: Review) -> None:
-    self.reviews.append(review)
-    print(f"Додано новий відгук до товару '{self.title}'!")
+    def add_review(self, review: Review) -> None:
+        self.reviews.append(review)
+        print(f"Додано новий відгук до товару '{self.title}'!")
 
-def get_average_rating(self) -> float:
-    if not self.reviews:
-        return 0.0
-    return sum(r.rating for r in self.reviews) / len(self.reviews)
+    def get_average_rating(self) -> float:
+        if not self.reviews:
+            return 0.0
+        return sum(r.rating for r in self.reviews) / len(self.reviews)
 
-@abstractmethod
-def get_info(self) -> str:
-    """Поліморфний метод опису товару."""
-    pass
+    @abstractmethod
+    def get_info(self) -> str:
+        """Поліморфний метод опису товару."""
+        pass
+
+
