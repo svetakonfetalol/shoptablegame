@@ -10,6 +10,8 @@ class Review:
 
     def get_info(self) -> str:
         return f"Оцінка: {self.rating}/5 від {self.author} | '{self.comment}'"
+
+
 class PromoCode:
     def __init__(self, code: str, discount_percent: float, is_active: bool = True):
         self.code = code
@@ -25,3 +27,22 @@ class PromoCode:
             self.__is_active = False
             return self.discount_percent
         return 0.0
+
+
+# --- АБСТРАКЦІЯ ---
+class StoreItem(ABC):
+    def __init__(self, title: str, price: float, stock: int):
+        self.title = title
+        self.price = max(0.0, price)
+        self.__stock = max(0, stock)  # Інкапсуляція залишку на складі
+        self.reviews: list[Review] = []
+
+    @property
+    def stock(self) -> int:
+        return self.__stock
+
+    def add_stock(self, amount: int) -> None:
+        if amount > 0:
+            self.__stock += amount
+
+ 
