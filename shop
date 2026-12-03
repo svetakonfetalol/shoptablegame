@@ -222,3 +222,49 @@ class BoardGameStore:
         print(f"=== Каталог магазину '{self.name}' ===")
         for idx, item in enumerate(self.catalog, start=1):
             print(f"{idx}. {item.get_info()}")
+
+
+if __name__ == "__main__":
+    store = BoardGameStore("Кубик і Карта", initial_balance=1000.0)
+
+    game1 = BoardGame("Каркасон", 950.0, stock=4, min_players=2, max_players=5, play_time_min=45, min_age=7)
+    game2 = BoardGame("Немезида", 3800.0, stock=2, min_players=1, max_players=5, play_time_min=150, min_age=14)
+    game3 = BoardGame("Кодові Імена", 780.0, stock=5, min_players=2, max_players=8, play_time_min=20, min_age=12)
+    acc1 = Accessory("Протектори для карт (100 шт.)", 160.0, stock=10, category="Захист карт")
+    acc2 = Accessory("Набір металевих кубиків", 520.0, stock=3, category="Кубики")
+
+    for obj in [game1, game2, game3, acc1, acc2]:
+        store.add_item(obj)
+
+    featured = random.sample([game1, game2, game3], 2)
+    print("--- Хіти дня ---")
+    for g in featured:
+        print("•", g.get_info())
+    print()
+
+    print("--- Відгуки ---")
+    game1.add_review(Review("Олена", 5, "Ідеальна гра для компанії та вечора удвох."))
+    acc1.add_review(Review("Тарас", 4, "Щільні, але трохи слизькі спочатку."))
+    print()
+
+    promo10 = PromoCode("DICE10", discount_percent=10)
+    buyer1 = RegularCustomer("Максим", age=12)
+    buyer2 = VIPCustomer("Софія", age=25, vip_discount=15.0)
+
+    print("--- Продажі (поліморфізм товарів і покупців) ---")
+    print("1. Звичайний покупець бере гру 'Немезида' (14+) з промокодом DICE10:")
+    store.sell_item(game2, buyer1, quantity=1, promo=promo10)
+    print()
+
+    print("2. Звичайний покупець бере 'Каркасон' з промокодом DICE10:")
+    store.sell_item(game1, buyer1, quantity=1, promo=promo10)
+    print()
+
+    print("3. VIP-клієнт бере аксесуар і повторно пробує використати DICE10:")
+    store.sell_item(acc2, buyer2, quantity=1, promo=promo10)
+    print()
+
+    store.restock_item("Немезида", 3)
+    print()
+    store.show_catalog()
+    print(f"\nПоточний баланс каси магазину: {store.balance:.2f} грн.")
