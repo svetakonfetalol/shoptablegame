@@ -141,3 +141,18 @@ class VIPCustomer(Customer):
 
     def get_status_label(self) -> str:
         return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
+
+
+class OrderReceipt:
+    def __init__(self, customer_name: str, item_title: str, quantity: int, final_price: float):
+        self.customer_name = customer_name
+        self.item_title = item_title
+        self.quantity = quantity
+        self.final_price = final_price
+
+    def print_receipt(self) -> None:
+        print(
+            f"--- Чек: {self.item_title} x{self.quantity} | "
+            f"Покупець: {self.customer_name} | Сума: {self.final_price:.2f} грн ---"
+        )
+
