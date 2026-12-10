@@ -149,3 +149,4 @@ class VIPCustomer(Customer):
 
     def get_status_label(self) -> str:
         return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
+
