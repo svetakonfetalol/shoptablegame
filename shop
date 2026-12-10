@@ -304,3 +304,87 @@ class JsonStoreRepository(StoreRepository):
 
     def file_exists(self, filepath: str) -> bool:
         return Path(filepath).exists()
+
+import logging
+from typing import Any
+from customers import Customer
+from interfaces import DiscountPolicy, StoreRepository
+from items import BoardGame, StoreItem
+from order import OrderReceipt
+from review import PromoCode
+from storage import PercentageDiscountPolicy
+
+
+def build_logger(name: str = "BoardGameStore", log_file: str = "store.log") -> logging.Logger:
+    logger = logging.getLogger(name)
+    logger.setLevel(logging.INFO)
+    if not logger.handlers:
+        formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
+
+        console_handler = logging.StreamHandler()
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+    return logger
+
+
+class BoardGameStore:
+    def __init__(
+        self,
+        name: str,
+        initial_balance: float = 0.0,
+        discount_policy: DiscountPolicy | None = None,
+        repository: StoreRepository | None = None,
+        logger: logging.Logger | None = None,
+    ):
+        self.name = name
+        self.catalog: list[StoreItem] = []
+        self.receipts: list[OrderReceipt] = []
+        self.__balance = max(0.0, float(initial_balance))
+        self._discount_policy: DiscountPolicy = discount_policy or PercentageDiscountPolicy()
+        self._repository: StoreRepository | None = repository
+        self._logger: logging.Logger = logger or build_logger()
+
+    @property
+    def balance(self) -> float:
+        return self.__balance
+
+    def find_item(self, title: str) -> StoreItem | None:
+        target = title.strip().lower()
+        for item in self.catalog:
+            if item.title.lower() == target:
+                return item
+        return None
+
+    def add_item(self, item: StoreItem) -> None:
+        self.catalog.append(item)
+        self._logger.info("Додано товар '%s' до каталогу магазину '%s'.", item.title, self.name)
+
+    def restock_item(self, title: str, amount: int) -> bool:
+        item = self.find_item(title)
+        if item is None:
+            self._logger.warning("Спроба поповнити неіснуючий товар '%s'.", title)
+            print(f"Товар '{title}' не знайдено в каталозі.")
+            return False
+        if amount <= 0:
+            self._logger.warning("Некоректна кількість поповнення (%s) для '%s'.", amount, item.title)
+            return False
+        item.add_stock(amount)
+        self._logger.info("Поповнено склад '%s' на +%d шт. (залишок: %d).", item.title, amount, item.stock)
+        print(f"Поповнено склад '{item.title}' на +{amount} шт. Залишок: {item.stock} шт.")
+        return True
+
+    def sell_item(
+        self,
+        item: StoreItem,
+        customer: Customer,
+        quantity: int = 1,
+        promo: PromoCode | None = None,
+        strict_age: bool = False,
+    ) -> OrderReceipt | None:
+        if quantity <= 0:
+            self._logger.warning("Некоректна кількість (%d) при покупці '%s'.", quantity, item.title)
+            return None
