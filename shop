@@ -1,270 +1,32 @@
 from abc import ABC, abstractmethod
-import random
+from typing import Any
 
 
-class Review:
-    def __init__(self, author: str, rating: int, comment: str):
-        self.author = author
-        self.rating = max(1, min(5, rating))
-        self.comment = comment
-
-    def get_info(self) -> str:
-        return f"Оцінка: {self.rating}/5 від {self.author} | '{self.comment}'"
-
-
-class PromoCode:
-    def __init__(self, code: str, discount_percent: float, is_active: bool = True):
-        self.code = code
-        self.discount_percent = max(0.0, min(90.0, discount_percent))
-        self.__is_active = is_active  # Інкапсуляція стану промокоду
-
-    @property
-    def is_active(self) -> bool:
-        return self.__is_active
-
-    def use(self) -> float:
-        if self.__is_active:
-            self.__is_active = False
-            return self.discount_percent
-        return 0.0
-
-
-
-# --- АБСТРАКЦІЯ ---
-class StoreItem(ABC):
-    def __init__(self, title: str, price: float, stock: int):
-        self.title = title
-        self.price = max(0.0, price)
-        self.__stock = max(0, stock)  # Інкапсуляція залишку на складі
-        self.reviews: list[Review] = []
-
-    @property
-    def stock(self) -> int:
-        return self.__stock
-
-    def add_stock(self, amount: int) -> None:
-        if amount > 0:
-            self.__stock += amount
-
-    def take_from_stock(self, quantity: int) -> bool:
-        if quantity > 0 and self.__stock >= quantity:
-            self.__stock -= quantity
-            return True
-        return False
-
-    def add_review(self, review: Review) -> None:
-        self.reviews.append(review)
-        print(f"Додано новий відгук до товару '{self.title}'!")
-
-    def get_average_rating(self) -> float:
-        if not self.reviews:
-            return 0.0
-        return sum(r.rating for r in self.reviews) / len(self.reviews)
-
+class Describable(ABC):
     @abstractmethod
     def get_info(self) -> str:
-        """Поліморфний метод опису товару."""
-        pass
-
-
-# --- НАСЛІДУВАННЯ + ПОЛІМОРФІЗМ ---
-class BoardGame(StoreItem):
-    def __init__(
-        self,
-        title: str,
-        price: float,
-        stock: int,
-        min_players: int,
-        max_players: int,
-        play_time_min: int,
-        min_age: int,
-    ):
-        super().__init__(title, price, stock)
-        self.min_players = min_players
-        self.max_players = max_players
-        self.play_time_min = play_time_min
-        self.min_age = min_age
-
-    def is_suitable_for_age(self, age: int) -> bool:
-        return age >= self.min_age
-
-    def get_info(self) -> str:
-        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
-        return (
-            f"Гра: '{self.title}' ({self.min_players}-{self.max_players} гравців, "
-            f"~{self.play_time_min} хв, {self.min_age}+, {self.price:.2f} грн, "
-            f"на складі: {self.stock} шт.{rating_str})"
-        )
-
-
-class Accessory(StoreItem):
-    def __init__(self, title: str, price: float, stock: int, category: str):
-        super().__init__(title, price, stock)
-        self.category = category
-
-    def get_info(self) -> str:
-        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
-        return (
-            f"Аксесуар [{self.category}]: '{self.title}' — {self.price:.2f} грн "
-            f"(на складі: {self.stock} шт.{rating_str})"
-        )
-
-# --- АБСТРАКЦІЯ ТА НАСЛІДУВАННЯ ДЛЯ ПОКУПЦІВ ---
-class Customer(ABC):
-    def __init__(self, name: str, age: int):
-        self.name = name
-        self.age = age
+        """Повертає детальний опис об'єкта."""
 
     @abstractmethod
-    def get_discount_percent(self) -> float:
-        pass
+    def short_info(self) -> str:
+        """Повертає короткий опис об'єкта."""
+
+
+class DiscountPolicy(ABC):
+    @abstractmethod
+    def apply_discount(self, amount: float, percent: float) -> float:
+        """Повертає нову суму після застосування знижки у відсотках."""
 
     @abstractmethod
-    def get_status_label(self) -> str:
-        pass
-
-class RegularCustomer(Customer):
-    def get_discount_percent(self) -> float:
-        return 0.0
-
-    def get_status_label(self) -> str:
-        return "Звичайний покупець"
+    def describe_rule(self) -> str:
+        """Описує правило розрахунку знижки."""
 
 
-class VIPCustomer(Customer):
-    def __init__(self, name: str, age: int, vip_discount: float = 15.0):
-        super().__init__(name, age)
-        self.vip_discount = vip_discount
+class StoreRepository(ABC):
+    @abstractmethod
+    def save_state(self, filepath: str, payload: dict[str, Any]) -> None:
+        """Зберігає стан магазину у файл."""
 
-    def get_discount_percent(self) -> float:
-        return self.vip_discount
-
-    def get_status_label(self) -> str:
-        return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
-
-
-class OrderReceipt:
-    def __init__(self, customer_name: str, item_title: str, quantity: int, final_price: float):
-        self.customer_name = customer_name
-        self.item_title = item_title
-        self.quantity = quantity
-        self.final_price = final_price
-
-    def print_receipt(self) -> None:
-        print(
-            f"--- Чек: {self.item_title} x{self.quantity} | "
-            f"Покупець: {self.customer_name} | Сума: {self.final_price:.2f} грн ---"
-        )
-
-
-class BoardGameStore:
-    def __init__(self, name: str, initial_balance: float = 0.0):
-        self.name = name
-        self.catalog: list[StoreItem] = []
-        self.__balance = float(initial_balance)  # Інкапсуляція каси магазину
-
-    @property
-    def balance(self) -> float:
-        return self.__balance
-
-    def add_item(self, item: StoreItem) -> None:
-        self.catalog.append(item)
-
-    def restock_item(self, title: str, amount: int) -> None:
-        for item in self.catalog:
-            if item.title.lower() == title.lower():
-                item.add_stock(amount)
-                print(f"Поповнено склад '{item.title}' на +{amount} шт. Залишок: {item.stock} шт.")
-                return
-        print(f"Товар '{title}' не знайдено в каталозі.")
-
-    def sell_item(
-        self,
-        item: StoreItem,
-        customer: Customer,
-        quantity: int = 1,
-        promo: PromoCode | None = None,
-    ) -> OrderReceipt | None:
-        if isinstance(item, BoardGame) and not item.is_suitable_for_age(customer.age):
-            print(
-                f"Помилка: Покупцю ({customer.name}, {customer.age} р.) "
-                f"не рекомендовано/обмежено гру '{item.title}' ({item.min_age}+)."
-            )
-            return None
-
-        if not item.take_from_stock(quantity):
-            print(f"Помилка: Недостатньо '{item.title}' на складі (доступно: {item.stock} шт.).")
-            return None
-
-        total_price = item.price * quantity
-
-        # Поліморфна знижка покупця
-        customer_discount = customer.get_discount_percent()
-        if customer_discount > 0:
-            total_price -= total_price * (customer_discount / 100)
-            print(f"Застосовано знижку статусу ({customer.get_status_label()}).")
-
-        # Промокод (додаткова знижка від поточної суми)
-        if promo is not None:
-            promo_discount = promo.use()
-            if promo_discount > 0:
-                total_price -= total_price * (promo_discount / 100)
-                print(f"Застосовано промокод '{promo.code}' (-{promo_discount:.0f}%)!")
-            else:
-                print(f"Промокод '{promo.code}' недійсний або вже використаний.")
-
-        self.__balance += total_price
-        receipt = OrderReceipt(customer.name, item.title, quantity, total_price)
-        receipt.print_receipt()
-        return receipt
-
-    def show_catalog(self) -> None:
-        print(f"=== Каталог магазину '{self.name}' ===")
-        for idx, item in enumerate(self.catalog, start=1):
-            print(f"{idx}. {item.get_info()}")
-
-
-if __name__ == "__main__":
-    store = BoardGameStore("Кубик і Карта", initial_balance=1000.0)
-
-    game1 = BoardGame("Каркасон", 950.0, stock=4, min_players=2, max_players=5, play_time_min=45, min_age=7)
-    game2 = BoardGame("Немезида", 3800.0, stock=2, min_players=1, max_players=5, play_time_min=150, min_age=14)
-    game3 = BoardGame("Кодові Імена", 780.0, stock=5, min_players=2, max_players=8, play_time_min=20, min_age=12)
-    acc1 = Accessory("Протектори для карт (100 шт.)", 160.0, stock=10, category="Захист карт")
-    acc2 = Accessory("Набір металевих кубиків", 520.0, stock=3, category="Кубики")
-
-    for obj in [game1, game2, game3, acc1, acc2]:
-        store.add_item(obj)
-
-    featured = random.sample([game1, game2, game3], 2)
-    print("--- Хіти дня ---")
-    for g in featured:
-        print("•", g.get_info())
-    print()
-
-    print("--- Відгуки ---")
-    game1.add_review(Review("Олена", 5, "Ідеальна гра для компанії та вечора удвох."))
-    acc1.add_review(Review("Тарас", 4, "Щільні, але трохи слизькі спочатку."))
-    print()
-
-    promo10 = PromoCode("DICE10", discount_percent=10)
-    buyer1 = RegularCustomer("Максим", age=12)
-    buyer2 = VIPCustomer("Софія", age=25, vip_discount=15.0)
-
-    print("--- Продажі (поліморфізм товарів і покупців) ---")
-    print("1. Звичайний покупець бере гру 'Немезида' (14+) з промокодом DICE10:")
-    store.sell_item(game2, buyer1, quantity=1, promo=promo10)
-    print()
-
-    print("2. Звичайний покупець бере 'Каркасон' з промокодом DICE10:")
-    store.sell_item(game1, buyer1, quantity=1, promo=promo10)
-    print()
-
-    print("3. VIP-клієнт бере аксесуар і повторно пробує використати DICE10:")
-    store.sell_item(acc2, buyer2, quantity=1, promo=promo10)
-    print()
-
-    store.restock_item("Немезида", 3)
-    print()
-    store.show_catalog()
-    print(f"\nПоточний баланс каси магазину: {store.balance:.2f} грн.")
+    @abstractmethod
+    def load_state(self, filepath: str) -> dict[str, Any]:
+        """Зчитує стан магазину з файлу."""
