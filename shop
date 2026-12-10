@@ -274,3 +274,33 @@ class Accessory(StoreItem):
             f"Аксесуар [{self.category}]: '{self.title}' — {self.price:.2f} грн "
             f"(на складі: {self.stock} шт.{rating_str})"
         )
+
+import json
+from pathlib import Path
+from typing import Any
+from interfaces import DiscountPolicy, StoreRepository
+
+
+class PercentageDiscountPolicy(DiscountPolicy):
+    def apply_discount(self, amount: float, percent: float) -> float:
+        safe_amount = max(0.0, float(amount))
+        safe_percent = max(0.0, min(100.0, float(percent)))
+        return round(safe_amount * (1.0 - safe_percent / 100.0), 2)
+
+    def describe_rule(self) -> str:
+        return "Пропорційне зменшення поточної суми на заданий відсоток."
+
+
+class JsonStoreRepository(StoreRepository):
+    def save_state(self, filepath: str, payload: dict[str, Any]) -> None:
+        path = Path(filepath)
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def load_state(self, filepath: str) -> dict[str, Any]:
+        path = Path(filepath)
+        if not path.exists():
+            return {}
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def file_exists(self, filepath: str) -> bool:
+        return Path(filepath).exists()
