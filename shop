@@ -90,3 +90,62 @@ class PromoCode(Describable):
             f"Промокод '{self.code}': знижка {self.discount_percent:.1f}%, "
             f"активний={self.__is_active}, використань={self.__uses_count}"
         )
+
+from abc import ABC, abstractmethod
+from interfaces import Describable
+
+
+class Customer(Describable, ABC):
+    def __init__(self, name: str, age: int):
+        self.name = name.strip() or "Покупець"
+        self.age = max(0, int(age))
+
+    def is_adult(self) -> bool:
+        return self.age >= 18
+
+    def can_buy_age_restricted(self, min_age: int) -> bool:
+        """18+ строго обмежується для неповнолітніх; інші вікові позначки дозволяють покупку."""
+        safe_min_age = max(0, int(min_age))
+        if safe_min_age >= 18 and not self.is_adult():
+            return False
+        return True
+
+    def short_info(self) -> str:
+        return f"{self.name} ({self.age} р.)"
+
+    @abstractmethod
+    def get_discount_percent(self) -> float:
+        """Повертає знижку покупця у відсотках."""
+
+    @abstractmethod
+    def get_status_label(self) -> str:
+        """Повертає назву статусу покупця."""
+
+    def get_info(self) -> str:
+        return f"{self.get_status_label()}: {self.name}, {self.age} р. (знижка {self.get_discount_percent():.0f}%)"
+
+
+class RegularCustomer(Customer):
+    def get_discount_percent(self) -> float:
+        return 0.0
+
+    def get_status_label(self) -> str:
+        return "Звичайний покупець"
+
+    def upgrade_note(self) -> str:
+        return "Доступний перехід на VIP-статус при регулярних покупках."
+
+
+class VIPCustomer(Customer):
+    def __init__(self, name: str, age: int, vip_discount: float = 15.0):
+        super().__init__(name, age)
+        self.vip_discount = max(0.0, min(50.0, float(vip_discount)))
+
+    def set_vip_discount(self, percent: float) -> None:
+        self.vip_discount = max(0.0, min(50.0, float(percent)))
+
+    def get_discount_percent(self) -> float:
+        return self.vip_discount
+
+    def get_status_label(self) -> str:
+        return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
