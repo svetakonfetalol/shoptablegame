@@ -388,3 +388,156 @@ class BoardGameStore:
         if quantity <= 0:
             self._logger.warning("Некоректна кількість (%d) при покупці '%s'.", quantity, item.title)
             return None
+
+
+        if isinstance(item, BoardGame):
+            if not customer.can_buy_age_restricted(item.min_age):
+                self._logger.warning(
+                    "Відмовлено у продажу '%s' (%d+) покупцю '%s' (%d р.).",
+                    item.title,
+                    item.min_age,
+                    customer.name,
+                    customer.age,
+                )
+                print(f"Помилка: Товар '{item.title}' ({item.min_age}+) недоступний для віку {customer.age} р.")
+                return None
+
+            if not item.is_suitable_for_age(customer.age):
+                msg = (
+                    f"Увага: гра '{item.title}' рекомендована з {item.min_age}+, "
+                    f"а покупцю {customer.name} — {customer.age} р."
+                )
+                self._logger.info(msg)
+                print(msg)
+                if strict_age:
+                    return None
+
+        if not item.take_from_stock(quantity):
+            self._logger.warning("Недостатньо товару '%s' на складі для покупки %d шт.", item.title, quantity)
+            print(f"Помилка: Недостатньо '{item.title}' на складі (доступно: {item.stock} шт.).")
+            return None
+
+        total_price = item.price * quantity
+
+        customer_discount = customer.get_discount_percent()
+        if customer_discount > 0:
+            total_price = self._discount_policy.apply_discount(total_price, customer_discount)
+            print(f"Застосовано знижку статусу ({customer.get_status_label()}).")
+
+        if promo is not None:
+            promo_discount = promo.use()
+            if promo_discount > 0:
+                total_price = self._discount_policy.apply_discount(total_price, promo_discount)
+                print(f"Застосовано промокод '{promo.code}' (-{promo_discount:.0f}%)!")
+            else:
+                self._logger.info("Промокод '%s' не застосовано (неактивний або вже використаний).", promo.code)
+                print(f"Промокод '{promo.code}' недійсний або вже використаний.")
+
+        self.__balance = round(self.__balance + total_price, 2)
+        receipt = OrderReceipt(customer.name, item.title, quantity, total_price)
+        self.receipts.append(receipt)
+        self._logger.info(
+            "Продаж виконано: '%s' x%d покупцю '%s' за %.2f грн. Баланс каси: %.2f грн.",
+            item.title,
+            quantity,
+            customer.name,
+            total_price,
+            self.__balance,
+        )
+        receipt.print_receipt()
+        return receipt
+
+    def save_to_file(self, filepath: str) -> None:
+        if self._repository is None:
+            raise RuntimeError("Репозиторій не передано через Dependency Injection.")
+        payload: dict[str, Any] = {
+            "store_name": self.name,
+            "balance": self.__balance,
+            "catalog": [
+                {
+                    "type": type(item).__name__,
+                    "title": item.title,
+                    "price": item.price,
+                    "stock": item.stock,
+                }
+                for item in self.catalog
+            ],
+            "receipts_count": len(self.receipts),
+        }
+        self._repository.save_state(filepath, payload)
+        self._logger.info("Стан магазину збережено у файл '%s'.", filepath)
+
+    def load_from_file(self, filepath: str) -> dict[str, Any]:
+        if self._repository is None:
+            raise RuntimeError("Репозиторій не передано через Dependency Injection.")
+        data = self._repository.load_state(filepath)
+        if "balance" in data:
+            self.__balance = max(0.0, float(data["balance"]))
+        self._logger.info("Стан магазину завантажено з файлу '%s'.", filepath)
+        return data
+
+    def show_catalog(self) -> None:
+        print(f"=== Каталог магазину '{self.name}' ===")
+        for idx, item in enumerate(self.catalog, start=1):
+            print(f"{idx}. {item.get_info()}")
+
+import random
+from customers import RegularCustomer, VIPCustomer
+from items import Accessory, BoardGame
+from review import PromoCode, Review
+from storage import JsonStoreRepository, PercentageDiscountPolicy
+from store import BoardGameStore, build_logger
+
+
+def main() -> None:
+    logger = build_logger(name="BoardGameStoreApp", log_file="store.log")
+    repository = JsonStoreRepository()
+    discount_policy = PercentageDiscountPolicy()
+
+    # Dependency Injection залежностей у магазин
+    store = BoardGameStore(
+        name="Кубик і Карта",
+        initial_balance=1000.0,
+        discount_policy=discount_policy,
+        repository=repository,
+        logger=logger,
+    )
+
+    game1 = BoardGame("Каркасон", 950.0, stock=4, min_players=2, max_players=5, play_time_min=45, min_age=7)
+    game2 = BoardGame("Немезида", 3800.0, stock=2, min_players=1, max_players=5, play_time_min=150, min_age=14)
+    game3 = BoardGame("Кодові Імена", 780.0, stock=5, min_players=2, max_players=8, play_time_min=20, min_age=12)
+    acc1 = Accessory("Протектори для карт (100 шт.)", 160.0, stock=10, category="Захист карт")
+    acc2 = Accessory("Набір металевих кубиків", 520.0, stock=3, category="Кубики")
+
+    for obj in [game1, game2, game3, acc1, acc2]:
+        store.add_item(obj)
+
+    featured = random.sample([game1, game2, game3], 2)
+    print("--- Хіти дня ---")
+    for g in featured:
+        print("•", g.get_info())
+    print()
+
+    game1.add_review(Review("Олена", 5, "Ідеальна гра для компанії та вечора удвох."))
+    acc1.add_review(Review("Тарас", 4, "Щільні, але трохи слизькі спочатку."))
+
+    promo10 = PromoCode("DICE10", discount_percent=10)
+    buyer1 = RegularCustomer("Максим", age=12)
+    buyer2 = VIPCustomer("Софія", age=25, vip_discount=15.0)
+
+    store.sell_item(game2, buyer1, quantity=1, promo=promo10)
+    store.sell_item(game1, buyer1, quantity=1, promo=promo10)
+    store.sell_item(acc2, buyer2, quantity=1, promo=promo10)
+    store.restock_item("Немезида", 3)
+
+    store.save_to_file("store_data.json")
+    loaded = store.load_from_file("store_data.json")
+    print(f"Збережено/прочитано товарів у файлі: {len(loaded.get('catalog', []))}")
+
+    print()
+    store.show_catalog()
+    print(f"\nПоточний баланс каси магазину: {store.balance:.2f} грн.")
+
+
+if __name__ == "__main__":
+    main()
