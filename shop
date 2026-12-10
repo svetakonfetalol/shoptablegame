@@ -174,3 +174,103 @@ class OrderReceipt(Describable):
 
     def print_receipt(self) -> None:
         print(f"--- {self.get_info()} ---")
+
+from abc import ABC, abstractmethod
+from interfaces import Describable
+from review import Review
+
+
+class StoreItem(Describable, ABC):
+    def __init__(self, title: str, price: float, stock: int):
+        self.title = title.strip()
+        self.price = max(0.0, float(price))
+        self.__stock = max(0, int(stock))
+        self.reviews: list[Review] = []
+
+    @property
+    def stock(self) -> int:
+        return self.__stock
+
+    def is_in_stock(self, quantity: int = 1) -> bool:
+        return quantity > 0 and self.__stock >= quantity
+
+    def add_stock(self, amount: int) -> int:
+        if amount > 0:
+            self.__stock += int(amount)
+        return self.__stock
+
+    def take_from_stock(self, quantity: int) -> bool:
+        if self.is_in_stock(quantity):
+            self.__stock -= int(quantity)
+            return True
+        return False
+
+    def add_review(self, review: Review) -> None:
+        self.reviews.append(review)
+
+    def get_average_rating(self) -> float:
+        if not self.reviews:
+            return 0.0
+        return sum(r.rating for r in self.reviews) / len(self.reviews)
+
+    def short_info(self) -> str:
+        return f"{self.title} ({self.price:.2f} грн, залишок: {self.__stock})"
+
+    @abstractmethod
+    def get_info(self) -> str:
+        """Поліморфний повний опис товару."""
+
+
+class BoardGame(StoreItem):
+    def __init__(
+        self,
+        title: str,
+        price: float,
+        stock: int,
+        min_players: int,
+        max_players: int,
+        play_time_min: int,
+        min_age: int,
+    ):
+        super().__init__(title, price, stock)
+        self.min_players = max(1, int(min_players))
+        self.max_players = max(self.min_players, int(max_players))
+        self.play_time_min = max(1, int(play_time_min))
+        self.min_age = max(0, int(min_age))
+
+    def is_suitable_for_age(self, age: int) -> bool:
+        return max(0, age) >= self.min_age
+
+    def age_difference(self, age: int) -> int:
+        """Повертає різницю: додатне число — віку вистачає, від'ємне — скільки років не вистачає."""
+        return max(0, age) - self.min_age
+
+    def supports_player_count(self, players: int) -> bool:
+        return self.min_players <= players <= self.max_players
+
+    def get_info(self) -> str:
+        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
+        return (
+            f"Гра: '{self.title}' ({self.min_players}-{self.max_players} гравців, "
+            f"~{self.play_time_min} хв, {self.min_age}+, {self.price:.2f} грн, "
+            f"на складі: {self.stock} шт.{rating_str})"
+        )
+
+
+class Accessory(StoreItem):
+    def __init__(self, title: str, price: float, stock: int, category: str):
+        super().__init__(title, price, stock)
+        self.category = category.strip()
+
+    def is_category(self, name: str) -> bool:
+        return self.category.lower() == name.strip().lower()
+
+    def total_inventory_value(self) -> float:
+        return self.price * self.stock
+
+    def get_info(self) -> str:
+        rating_str = f", Рейтинг: {self.get_average_rating():.1f}/5" if self.reviews else ""
+        return (
+            f"Аксесуар [{self.category}]: '{self.title}' — {self.price:.2f} грн "
+            f"(на складі: {self.stock} шт.{rating_str})"
+        )
