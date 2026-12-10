@@ -30,3 +30,63 @@ class StoreRepository(ABC):
     @abstractmethod
     def load_state(self, filepath: str) -> dict[str, Any]:
         """Зчитує стан магазину з файлу."""
+
+from interfaces import Describable
+
+
+class Review(Describable):
+    def __init__(self, author: str, rating: int, comment: str):
+        self.author = author.strip() or "Анонім"
+        self.rating = max(1, min(5, rating))
+        self.comment = comment.strip()
+
+    def is_positive(self) -> bool:
+        return self.rating >= 4
+
+    def has_comment(self) -> bool:
+        return len(self.comment) > 0
+
+    def short_info(self) -> str:
+        return f"{self.author}: {self.rating}/5"
+
+    def get_info(self) -> str:
+        return f"Оцінка: {self.rating}/5 від {self.author} | '{self.comment}'"
+
+
+class PromoCode(Describable):
+    def __init__(self, code: str, discount_percent: float, is_active: bool = True):
+        self.code = code.upper().strip()
+        self.discount_percent = max(0.0, min(90.0, float(discount_percent)))
+        self.__is_active = bool(is_active)
+        self.__uses_count = 0
+
+    @property
+    def is_active(self) -> bool:
+        return self.__is_active
+
+    @property
+    def uses_count(self) -> int:
+        return self.__uses_count
+
+    def activate(self) -> None:
+        self.__is_active = True
+
+    def deactivate(self) -> None:
+        self.__is_active = False
+
+    def use(self) -> float:
+        if self.__is_active and self.discount_percent > 0:
+            self.__is_active = False
+            self.__uses_count += 1
+            return self.discount_percent
+        return 0.0
+
+    def short_info(self) -> str:
+        status = "активний" if self.__is_active else "неактивний"
+        return f"{self.code} (-{self.discount_percent:.0f}%, {status})"
+
+    def get_info(self) -> str:
+        return (
+            f"Промокод '{self.code}': знижка {self.discount_percent:.1f}%, "
+            f"активний={self.__is_active}, використань={self.__uses_count}"
+        )
