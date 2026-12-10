@@ -150,3 +150,27 @@ class VIPCustomer(Customer):
     def get_status_label(self) -> str:
         return f"VIP-клієнт (-{self.vip_discount:.0f}%)"
 
+from interfaces import Describable
+
+
+class OrderReceipt(Describable):
+    def __init__(self, customer_name: str, item_title: str, quantity: int, final_price: float):
+        self.customer_name = customer_name
+        self.item_title = item_title
+        self.quantity = max(1, int(quantity))
+        self.final_price = max(0.0, float(final_price))
+
+    def unit_price(self) -> float:
+        return self.final_price / self.quantity
+
+    def short_info(self) -> str:
+        return f"{self.item_title} x{self.quantity} — {self.final_price:.2f} грн"
+
+    def get_info(self) -> str:
+        return (
+            f"Чек: {self.item_title} x{self.quantity} | "
+            f"Покупець: {self.customer_name} | Сума: {self.final_price:.2f} грн"
+        )
+
+    def print_receipt(self) -> None:
+        print(f"--- {self.get_info()} ---")
