@@ -541,3 +541,81 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+import logging
+import tempfile
+import unittest
+from pathlib import Path
+
+from customers import RegularCustomer, VIPCustomer
+from items import Accessory, BoardGame
+from review import PromoCode, Review
+from storage import JsonStoreRepository, PercentageDiscountPolicy
+from store import BoardGameStore
+
+
+class TestBoardGameStore(unittest.TestCase):
+    def setUp(self) -> None:
+        logger = logging.getLogger("TestStoreLogger")
+        logger.handlers.clear()
+        logger.addHandler(logging.NullHandler())
+
+        self.repo = JsonStoreRepository()
+        self.policy = PercentageDiscountPolicy()
+        self.store = BoardGameStore(
+            name="Тест Крамниця",
+            initial_balance=500.0,
+            discount_policy=self.policy,
+            repository=self.repo,
+            logger=logger,
+        )
+        self.game_14 = BoardGame("Немезида", 1000.0, stock=3, min_players=1, max_players=5, play_time_min=120, min_age=14)
+        self.game_18 = BoardGame("Гра 18+", 1200.0, stock=2, min_players=2, max_players=4, play_time_min=60, min_age=18)
+        self.acc = Accessory("Кубики", 200.0, stock=5, category="Кубики")
+        self.store.add_item(self.game_14)
+        self.store.add_item(self.game_18)
+        self.store.add_item(self.acc)
+
+    def test_age_logic_18_plus_blocked_for_minor(self) -> None:
+        minor = RegularCustomer("Максим", age=15)
+        receipt = self.store.sell_item(self.game_18, minor, quantity=1)
+        self.assertIsNone(receipt)
+        self.assertEqual(self.game_18.stock, 2)
+
+    def test_age_logic_below_recommended_allowed_when_not_strict(self) -> None:
+        kid = RegularCustomer("Максим", age=12)
+        receipt = self.store.sell_item(self.game_14, kid, quantity=1, strict_age=False)
+        self.assertIsNotNone(receipt)
+        self.assertEqual(self.game_14.stock, 2)
+
+    def test_vip_discount_and_promocode_single_use(self) -> None:
+        vip = VIPCustomer("Софія", age=25, vip_discount=10.0)
+        promo = PromoCode("SAVE20", discount_percent=20.0)
+
+        # 200 -> -10% = 180 -> -20% = 144
+        receipt1 = self.store.sell_item(self.acc, vip, quantity=1, promo=promo)
+        self.assertIsNotNone(receipt1)
+        self.assertAlmostEqual(receipt1.final_price, 144.0)
+        self.assertFalse(promo.is_active)
+
+        # Повторне використання того ж промокоду вже не дає знижки (200 -> -10% = 180)
+        receipt2 = self.store.sell_item(self.acc, vip, quantity=1, promo=promo)
+        self.assertIsNotNone(receipt2)
+        self.assertAlmostEqual(receipt2.final_price, 180.0)
+
+    def test_reviews_and_average_rating(self) -> None:
+        self.acc.add_review(Review("Аня", 5, "Супер"))
+        self.acc.add_review(Review("Олег", 3, "Норм"))
+        self.assertAlmostEqual(self.acc.get_average_rating(), 4.0)
+
+    def test_file_save_and_load(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_path = str(Path(tmp_dir) / "state.json")
+            self.store.save_to_file(file_path)
+            loaded = self.store.load_from_file(file_path)
+            self.assertEqual(loaded["store_name"], "Тест Крамниця")
+            self.assertEqual(len(loaded["catalog"]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
