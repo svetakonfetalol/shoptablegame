@@ -31,7 +31,7 @@ form.addEventListener("submit", async (event) => {
       statusPill.className = "status-pill ok";
       statusPill.textContent = "Успішно";
 
-      prettyReceipt.innerHTML = `
+     prettyReceipt.innerHTML = `
         <div class="receipt-row"><span>Гра</span><strong>${r.game} ×${r.quantity}</strong></div>
         <div class="receipt-row"><span>Покупець</span><strong>${r.customer}</strong></div>
         <div class="receipt-row"><span>Статус</span><strong>${r.status}</strong></div>
